@@ -52,7 +52,7 @@ function sanitizeCopy(text) {
 }
 
 /**
- * Safely render Arabic markup allowing ONLY root/nonroot spans and &nbsp;.
+ * Safely render Arabic markup allowing ONLY root/nonroot/particle/pronoun spans and &nbsp;.
  * Escapes all other HTML to prevent XSS while rendering textbook markup cleanly.
  * @param {string} raw
  * @returns {string}
@@ -60,7 +60,7 @@ function sanitizeCopy(text) {
 export function renderSafeArabicMarkup(raw) {
   const tokens = [];
   const withPlaceholders = String(raw || '')
-    .replace(/<span\s+class="(arabic-root|nonroot)">/gi, (_, cls) => {
+    .replace(/<span\s+class=["'](arabic-root|nonroot|arabic-particle|arabic-pronoun)["']>/gi, (_, cls) => {
       const idx = tokens.push(`<span class="${cls.toLowerCase()}">`) - 1;
       return `@@TOK${idx}@@`;
     })
@@ -197,13 +197,15 @@ function wrapConceptSvg(svgMarkup) {
  */
 function formatRuleContent(raw) {
   const txt = sanitizeCopy(raw);
+  const formatInline = (text) => escHtml(text)
+    .replace(/&lt;b&gt;([\s\S]*?)&lt;\/b&gt;/gi, '<strong>$1</strong>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\n/g, '<br>');
+
   const formatProse = (prose) => {
     if (!prose) return '';
-    const formatted = escHtml(prose)
-      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/\n/g, '<br>');
-    return `<div class="rule-body-text">${formatted}</div>`;
+    return `<div class="rule-body-text">${formatInline(prose)}</div>`;
   };
 
   // Case 1: <div class="lesson-concept-svg"...>...</div>
@@ -224,10 +226,7 @@ function formatRuleContent(raw) {
     return `${formatProse(before)}${wrapConceptSvg(svgMatch[0])}${formatProse(after)}`;
   }
 
-  return escHtml(txt)
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\n/g, '<br>');
+  return formatInline(txt);
 }
 
 /**

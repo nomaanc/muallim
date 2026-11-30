@@ -1344,7 +1344,9 @@
     color: var(--root-color);
     font-weight: 700;
   }
-  .nonroot {
+  .nonroot,
+  .arabic-particle,
+  .arabic-pronoun {
     color: var(--nonroot-color);
     font-weight: 600;
   }

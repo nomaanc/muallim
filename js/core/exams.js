@@ -127,7 +127,7 @@ function sanitizeMarkup(rawHtml) {
           frag.appendChild(document.createElement('br'));
         } else if (tag === 'span' || tag === 'u' || tag === 'strong' || tag === 'b' || tag === 'mark') {
           const safe = document.createElement(tag === 'u' ? 'span' : tag);
-          const allowedClasses = ['arabic-root', 'nonroot', 'exam-target-underline', 'ayah-medallion'];
+          const allowedClasses = ['arabic-root', 'nonroot', 'arabic-particle', 'arabic-pronoun', 'exam-target-underline', 'ayah-medallion'];
           const cls = Array.from(el.classList).filter(c => allowedClasses.includes(c));
           if (tag === 'u' && !cls.includes('exam-target-underline')) {
             cls.push('exam-target-underline');

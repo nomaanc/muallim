@@ -18,10 +18,14 @@ import sys
 import unicodedata
 from collections import Counter
 from typing import Any
+from xml.etree import ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 TAG_RE = re.compile(r"<[^>]+>")
+ALLOWED_SPAN_RE = re.compile(r'^<span\s+class=["\'](?:arabic-root|nonroot|arabic-particle|arabic-pronoun)["\']>$', re.IGNORECASE)
+SPAN_OPEN_RE = re.compile(r"<span\b[^>]*>", re.IGNORECASE)
+SPAN_CLOSE_RE = re.compile(r"</span>", re.IGNORECASE)
 URDU_BAD_CHARS_RE = re.compile(r"[\u06CC\u06A9]")  # ی (Farsi yeh) / ک (Keheh)
 MASHQ_RE = re.compile(r"\bmashq\b", re.IGNORECASE)
 SAW_RE = re.compile(r"\(\s*S\.A\.W\.?\s*\)", re.IGNORECASE)
@@ -180,11 +184,32 @@ def verify_units(failures: list[str]) -> tuple[list[dict[str, Any]], set[str]]:
                     dup_section_items += 1
 
                 sec_data = sec.get("data") or {}
-                if sec.get("type") == "rule_paragraph" and u == 3 and lid == 1:
+                if sec.get("type") == "rule_paragraph":
                     for field in ("text", "content", "hinglish_text"):
-                        v = sec_data.get(field)
-                        if isinstance(v, str) and "Stage 3" in v:
-                            failures.append("U3L1 rule_paragraph still contains raw 'Stage 3'")
+                        v = sec_data.get(field) if field in sec_data else sec.get(field)
+                        if isinstance(v, str):
+                            if u == 3 and lid == 1 and "Stage 3" in v:
+                                failures.append("U3L1 rule_paragraph still contains raw 'Stage 3'")
+                            if "<svg" in v.lower():
+                                svg_m = re.search(r"<svg\b[\s\S]*?</svg>", v, re.IGNORECASE)
+                                if not svg_m:
+                                    markup_errs += 1
+                                else:
+                                    try:
+                                        ET.fromstring(svg_m.group(0))
+                                    except ET.ParseError:
+                                        markup_errs += 1
+                            elif TAG_RE.search(v) or "&lt;" in v or "&gt;" in v:
+                                markup_errs += 1
+
+                if sec.get("type") == "hero_header":
+                    hero_ar = sec_data.get("arabic_combined") or sec.get("arabic_combined") or ""
+                    if isinstance(hero_ar, str) and "<" in hero_ar:
+                        for t in TAG_RE.findall(hero_ar):
+                            if t.lower() != "</span>" and not ALLOWED_SPAN_RE.match(t):
+                                markup_errs += 1
+                        if len(SPAN_OPEN_RE.findall(hero_ar)) != len(SPAN_CLOSE_RE.findall(hero_ar)):
+                            markup_errs += 1
 
                 for field in ("text", "title", "label", "content", "hinglish", "hinglish_combined"):
                     val = sec_data.get(field)
@@ -220,6 +245,11 @@ def verify_units(failures: list[str]) -> tuple[list[dict[str, Any]], set[str]]:
                             markup_errs += 1
                         stripped = TAG_RE.sub("", markup)
                         if stripped != arabic:
+                            markup_errs += 1
+                        for t in TAG_RE.findall(markup):
+                            if t.lower() != "</span>" and not ALLOWED_SPAN_RE.match(t):
+                                markup_errs += 1
+                        if len(SPAN_OPEN_RE.findall(markup)) != len(SPAN_CLOSE_RE.findall(markup)):
                             markup_errs += 1
 
                     if URDU_BAD_CHARS_RE.search(arabic) or (isinstance(markup, str) and URDU_BAD_CHARS_RE.search(markup)):

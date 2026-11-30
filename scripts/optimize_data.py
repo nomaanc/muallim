@@ -367,30 +367,45 @@ def deduplicate_section_items(section: dict[str, Any]) -> tuple[int, int]:
     return (1, len(top_items))
 
 
+B_TAG_RE = re.compile(r"<b>([\s\S]*?)</b>", re.IGNORECASE)
+BARE_AMP_RE = re.compile(r"&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)")
+
+
+def clean_rule_text(val: str, unit_num: int, lesson_id: int) -> str:
+    """Normalize rule_paragraph text: Stage 3 -> Unit 3, <b> -> **, bare SVG & -> &amp;."""
+    out = val
+    if unit_num == 3 and lesson_id == 1 and "Stage 3" in out:
+        out = out.replace("Stage 3", "Unit 3")
+    if "<svg" in out.lower():
+        out = BARE_AMP_RE.sub("&amp;", out)
+    else:
+        out = B_TAG_RE.sub(r"**\1**", out)
+    return out
+
+
 def clean_section_metadata(section: dict[str, Any], unit_num: int, lesson_id: int) -> None:
-    """Strip duplicate section keys and sanitize Stage 3 -> Unit 3 in U3L1."""
+    """Strip duplicate section keys and normalize rule_paragraph markup/SVGs."""
     sec_type = section.get("type")
     sec_data = section.get("data")
-    if not isinstance(sec_data, dict):
-        return
 
     if sec_type == "rule_paragraph":
-        if unit_num == 3 and lesson_id == 1:
-            for container in (sec_data, section):
-                for key in ("text", "content", "hinglish_text"):
-                    val = container.get(key)
-                    if isinstance(val, str) and "Stage 3" in val:
-                        container[key] = val.replace("Stage 3", "Unit 3")
+        containers = [c for c in (sec_data, section) if isinstance(c, dict)]
+        for container in containers:
+            for key in ("text", "content", "hinglish_text"):
+                val = container.get(key)
+                if isinstance(val, str):
+                    container[key] = clean_rule_text(val, unit_num, lesson_id)
 
-        text_val = sec_data.get("text")
-        if isinstance(text_val, str):
-            for key in ("content", "hinglish_text"):
-                if sec_data.get(key) == text_val:
-                    sec_data.pop(key, None)
-                if section.get(key) == text_val:
-                    section.pop(key, None)
+        if isinstance(sec_data, dict):
+            text_val = sec_data.get("text")
+            if isinstance(text_val, str):
+                for key in ("content", "hinglish_text"):
+                    if sec_data.get(key) == text_val:
+                        sec_data.pop(key, None)
+                    if section.get(key) == text_val:
+                        section.pop(key, None)
 
-    elif sec_type == "section_label":
+    elif sec_type == "section_label" and isinstance(sec_data, dict):
         text_val = sec_data.get("text")
         if isinstance(text_val, str):
             for key in ("title", "label"):

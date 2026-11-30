@@ -907,4 +907,28 @@ test.describe("Muallim ul-Qur'an v7.0 E2E Playtest Suite", () => {
     expect(errors).toEqual([]);
   });
 
+  test('Flow 27 (l): arabic-particle (U5L20/21), arabic-pronoun (U5L10/13), and U6 rule bold tags render with zero raw HTML', async ({ page }) => {
+    const errors = trackPageErrors(page);
+
+    await page.goto('./index.html#u5/l20');
+    const u5l20Mount = page.locator('#lesson-content-mount');
+    await expect(u5l20Mount.locator('.vocab-card .arabic-particle').first()).toBeVisible();
+    await expect(u5l20Mount).not.toContainText('<span');
+    await expect(u5l20Mount).not.toContainText('</span>');
+    await expect(u5l20Mount).toContainText('لَسْتَ');
+
+    await page.goto('./index.html#u5/l10');
+    const u5l10Mount = page.locator('#lesson-content-mount');
+    await expect(u5l10Mount.locator('.vocab-card .arabic-pronoun').first()).toBeVisible();
+    await expect(u5l10Mount).not.toContainText('<span');
+
+    await page.goto('./index.html#u6/l1');
+    const u6l1Mount = page.locator('#lesson-content-mount');
+    await expect(u6l1Mount.locator('.rule-card').first()).toBeVisible();
+    await expect(u6l1Mount).not.toContainText('<b>');
+    await expect(u6l1Mount).not.toContainText('</b>');
+
+    expect(errors).toEqual([]);
+  });
+
 });
