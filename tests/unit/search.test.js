@@ -94,7 +94,7 @@ describe('search.js — pre-normalization, Hinglish/Hindi search, ranking, getBy
     );
   });
 
-  it('loads real 14,956-entry search-index.json and resolves vowel-collapsed Hinglish & Devanagari Hindi queries', async () => {
+  it('loads real 14,963-entry search-index.json and resolves vowel-collapsed Hinglish & Devanagari Hindi queries', async () => {
     const { mount, statusLine } = setupSearchDom();
     globalThis.fetch = async () => /** @type {any} */ ({
       ok: true,
@@ -103,7 +103,7 @@ describe('search.js — pre-normalization, Hinglish/Hindi search, ranking, getBy
 
     const ctrl = new SearchController();
     const loaded = await ctrl.ensureIndexLoaded();
-    assert.equal(loaded.length, 14956);
+    assert.equal(loaded.length, 14963);
 
     for (const q of ['kitab', 'namaz', 'subhan', 'zakat']) {
       await ctrl.performSearch(q);

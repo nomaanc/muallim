@@ -47,7 +47,7 @@ LESSON_STANDARD_BUDGET = 368_640   # 360 KB for standard lessons (107/114)
 LESSON_MAX_BUDGET = 1_153_434      # 1.10 MB cap for giant multi-hundred-verse U6/U7 lessons
 LARGE_LESSON_EXCEPTIONS = {"s6l3", "s7l1", "s7l2", "s7l3", "s7l4", "s7l8", "s7l10"}
 
-SEARCH_INDEX_BUDGET = 8_388_608    # 8.00 MB (10-field 14,956-entry index with id, hn, hi)
+SEARCH_INDEX_BUDGET = 8_388_608    # 8.00 MB (10-field 14,963-entry index with id, hn, hi)
 STYLES_CSS_BUDGET = 87_040         # 85 KB
 LAYOUT_CSS_BUDGET = 51_200         # 50 KB
 
@@ -91,8 +91,8 @@ def verify_units(failures: list[str]) -> tuple[list[dict[str, Any]], set[str]]:
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     if meta.get("totalLessons") != 114:
         failures.append(f"metadata.json totalLessons={meta.get('totalLessons')} (expected 114)")
-    if meta.get("totalItems") != 14956:
-        failures.append(f"metadata.json totalItems={meta.get('totalItems')} (expected 14956)")
+    if meta.get("totalItems") != 14963:
+        failures.append(f"metadata.json totalItems={meta.get('totalItems')} (expected 14963)")
 
     meta_units = meta.get("units", [])
     if len(meta_units) != 7:
@@ -360,8 +360,8 @@ def verify_units(failures: list[str]) -> tuple[list[dict[str, Any]], set[str]]:
 
     if total_lessons != 114:
         failures.append(f"Total lessons across units={total_lessons} (expected 114)")
-    if total_items_global != 14956:
-        failures.append(f"Total items across units={total_items_global} (expected 14956)")
+    if total_items_global != 14963:
+        failures.append(f"Total items across units={total_items_global} (expected 14963)")
     if title_i18n_errs > 0:
         failures.append(f"title_i18n completeness/Devanagari/Urdu check failed ({title_i18n_errs} errors)")
     if meta_parity_errs > 0:
@@ -428,8 +428,8 @@ def verify_v7_datasets(failures: list[str], checks: list[tuple[str, str, bool]])
         miss_hi = sum(1 for x in si if not str(x.get("hi") or "").strip())
         record(
             "search-index.json 10-field",
-            f"entries={len(si)}/14956, bad_schema={bad_schema}, miss_id={miss_id}, miss_hn={miss_hn}, miss_hi={miss_hi}",
-            len(si) == 14956 and bad_schema == 0 and miss_id == 0 and miss_hn == 0 and miss_hi == 0,
+            f"entries={len(si)}/14963, bad_schema={bad_schema}, miss_id={miss_id}, miss_hn={miss_hn}, miss_hi={miss_hi}",
+            len(si) == 14963 and bad_schema == 0 and miss_id == 0 and miss_hn == 0 and miss_hi == 0,
         )
 
     # 3. Quizzes 4-unique-options & balanced correct distribution

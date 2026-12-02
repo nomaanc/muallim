@@ -675,17 +675,28 @@ test.describe("Muallim ul-Qur'an v7.0 E2E Playtest Suite", () => {
     expect(errors).toEqual([]);
   });
 
-  test('Flow 21 (f): Bookmark jump + #bookmarks & #favourites shortcuts', async ({ page }) => {
+  test('Flow 21 (f): Bookmark jump + bare-URL auto-open scroll + #bookmarks & #favourites shortcuts', async ({ page }) => {
     const errors = trackPageErrors(page);
 
     await page.goto('./index.html#u5/l6');
-    const targetCard = page.locator('#lesson-content-mount .vocab-card').nth(5);
+    const targetCard = page.locator('#lesson-content-mount .vocab-card').nth(40);
+    await targetCard.scrollIntoViewIfNeeded();
     await expect(targetCard).toBeVisible();
     const cardKey = await targetCard.getAttribute('data-card-key');
 
     await targetCard.locator('[data-action="toggle-star"]').click();
     await targetCard.locator('[data-action="toggle-bookmark"]').click();
     await expect(targetCard).toHaveClass(/is-bookmarked/);
+
+    // Opening app on a bare URL (no hash/query) auto-opens bookmarked lesson and scrolls to card
+    await page.goto('./index.html');
+    await expect(page.locator('#current-lesson-label')).toHaveText(/Unit 5.*Lesson 6/);
+    const autoCard = page.locator(`[data-card-key="${cardKey}"]`);
+    await expect(autoCard).toHaveClass(/is-bookmarked/);
+    await expect(autoCard).toBeInViewport();
+    const scrollY = await page.evaluate(() => window.scrollY);
+    expect(scrollY).toBeGreaterThan(100);
+    await expect(page.locator('#resume-banner-mount .resume-banner')).toHaveCount(0);
 
     // Navigate away to Unit 1 Lesson 1
     await page.goto('./index.html#u1/l1');
@@ -915,7 +926,7 @@ test.describe("Muallim ul-Qur'an v7.0 E2E Playtest Suite", () => {
     await expect(u5l20Mount.locator('.vocab-card .arabic-particle').first()).toBeVisible();
     await expect(u5l20Mount).not.toContainText('<span');
     await expect(u5l20Mount).not.toContainText('</span>');
-    await expect(u5l20Mount).toContainText('لَسْتَ');
+    await expect(u5l20Mount).toContainText('لَيْسَ');
 
     await page.goto('./index.html#u5/l10');
     const u5l10Mount = page.locator('#lesson-content-mount');
@@ -927,6 +938,40 @@ test.describe("Muallim ul-Qur'an v7.0 E2E Playtest Suite", () => {
     await expect(u6l1Mount.locator('.rule-card').first()).toBeVisible();
     await expect(u6l1Mount).not.toContainText('<b>');
     await expect(u6l1Mount).not.toContainText('</b>');
+
+    expect(errors).toEqual([]);
+  });
+
+  test('Flow 28 (m): U5L20 Page 95 (1–22) & Sec 4 (25–31), U5L10 Page 69 (44 items), and U5L13 Page 80 RTL order match scans', async ({ page }) => {
+    const errors = trackPageErrors(page);
+
+    // U5L20: 22 numbered Section 1 cards in exact order, no Section 1b, Section 4 starts 2nd part at 25
+    await page.goto('./index.html#u5/l20');
+    const mount20 = page.locator('#lesson-content-mount');
+    await expect(mount20.locator('.section-label-divider').first()).toContainText('Numbered 1–22');
+    await expect(mount20).not.toContainText('Section 1b');
+    const firstGrid20Cards = mount20.locator('.bidi-grid').first().locator('.vocab-card');
+    await expect(firstGrid20Cards).toHaveCount(22);
+    await expect(firstGrid20Cards.first()).toContainText('لَيْسَ لَهُمْ فِي الْآخِرَةِ إِلَّا النَّارُ');
+    await expect(firstGrid20Cards.nth(21)).toContainText('وَلَا عَلَى الْمَرِيضِ حَرَجٌ');
+    await expect(firstGrid20Cards.nth(21).locator('.card-number')).toHaveText('22');
+    await expect(mount20.locator('.bidi-grid').nth(4).locator('.card-number').first()).toHaveText('25');
+
+    // U5L10: Page 69 3-col grid has 44 items starting with رَبٌّ : رَبُّكُمْ, no fabricated Section 2
+    await page.goto('./index.html#u5/l10');
+    const mount10 = page.locator('#lesson-content-mount');
+    await expect(mount10).not.toContainText('waale Qur\'ani Qat\'aat');
+    const grid10 = mount10.locator('.bidi-grid.cols-3').first();
+    await expect(grid10.locator('.vocab-card')).toHaveCount(44);
+    await expect(grid10.locator('.vocab-card').first()).toContainText('رَبُّكُمْ');
+
+    // U5L13: Page 80 starts RTL row 1 with مَحْرُومُونَ then مُخْلِصُونَ (12 pairs)
+    await page.goto('./index.html#u5/l13');
+    const mount13 = page.locator('#lesson-content-mount');
+    const grid13Cards = mount13.locator('.bidi-grid').first().locator('.vocab-card');
+    await expect(grid13Cards).toHaveCount(12);
+    await expect(grid13Cards.nth(0)).toContainText('مَحْرُومُونَ');
+    await expect(grid13Cards.nth(1)).toContainText('مُخْلِصُونَ');
 
     expect(errors).toEqual([]);
   });

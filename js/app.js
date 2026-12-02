@@ -686,7 +686,7 @@ function renderSettingsBody() {
         </section>
 
         <section class="settings-section">
-          <label class="field-label">App Version &amp; Cache (v7.0.2)</label>
+          <label class="field-label">App Version &amp; Cache (v7.0.3)</label>
           <p class="search-status-line" style="margin:0 0 6px">If an older version appears cached on your device, clear the offline cache and reload fresh.</p>
           <div class="lesson-action-group">
             <button type="button" class="btn-secondary btn-sm" id="btn-force-refresh">Force Refresh App</button>
@@ -1175,7 +1175,8 @@ function initApp() {
       : (initialRoute && initialRoute.view ? initialRoute : parseRoute(rawHash, window.location.search) || initialRoute);
 
   handleRoute(resolvedInitial, { fromHistory: true, rawHash }).then(() => {
-    if (!initialRoute.explicit && !_resumeDismissed && _activeView === 'lesson') {
+    const autoOpenedBookmark = Boolean(!initialRoute.explicit && initialBookmark && initialBookmark.stage && initialBookmark.lesson);
+    if (!initialRoute.explicit && !autoOpenedBookmark && !_resumeDismissed && _activeView === 'lesson') {
       const resumeMount = document.getElementById('resume-banner-mount');
       const candidate = getResumeCandidate(initialLastSession, initialBookmark, initialRoute.unit || 1, initialRoute.lesson || 1);
       if (resumeMount && candidate) {

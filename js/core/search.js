@@ -2,7 +2,7 @@
 
 /**
  * Muallim ul-Qur'an — Full-Text Search & Root Index Engine (v7.0)
- * Pre-normalizes 14,956 entries across Arabic, transliteration, Hinglish,
+ * Pre-normalizes 14,963 entries across Arabic, transliteration, Hinglish,
  * English, Urdu, Hindi, and triliteral roots, scoring all matches before
  * returning top 50 results.
  */

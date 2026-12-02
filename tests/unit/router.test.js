@@ -1,7 +1,8 @@
-import { describe, it } from 'node:test';
+import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseRoute, formatRouteHash } from '../../js/core/router.js';
+import { AppRouter, parseRoute, formatRouteHash } from '../../js/core/router.js';
+import { store } from '../../js/core/store.js';
 
 describe('router.js — parseRoute() v7.0 routes', () => {
   it('parses lesson hash and query deep-links (#u5/l6, ?u=5&l=6, #u5/l6@itemKey)', () => {
@@ -45,5 +46,88 @@ describe('router.js — parseRoute() v7.0 routes', () => {
     assert.deepEqual(parseRoute('#favorites'), { view: 'favourites' });
     assert.equal(parseRoute(''), null);
     assert.equal(parseRoute('#nonexistent'), null);
+  });
+});
+
+describe('AppRouter.init() — auto-open bookmark on bare URL', () => {
+  const prevWindow = globalThis.window;
+  const prevHistory = globalThis.history;
+  const prevBookmark = store.bookmark;
+
+  afterEach(() => {
+    globalThis.window = prevWindow;
+    globalThis.history = prevHistory;
+    store.bookmark = prevBookmark;
+  });
+
+  function setupBrowserMock(hash = '', search = '') {
+    let replacedUrl = null;
+    globalThis.window = /** @type {any} */ ({
+      location: { hash, search, pathname: '/index.html' },
+      addEventListener() {}
+    });
+    globalThis.history = /** @type {any} */ ({
+      replaceState(_state, _title, url) {
+        replacedUrl = url;
+      }
+    });
+    return () => replacedUrl;
+  }
+
+  it('opens saved bookmark lesson and itemKey when landing on a bare URL', () => {
+    const getReplaced = setupBrowserMock('', '');
+    store.bookmark = {
+      lessonKey: 'S5L6',
+      stage: 5,
+      lesson: 6,
+      itemId: 'S5L6_num_41',
+      arabic: 'قُلْ'
+    };
+
+    const router = new AppRouter(() => {}, () => {});
+    const resolved = router.init();
+    assert.deepEqual(resolved, {
+      view: 'lesson',
+      unit: 5,
+      lesson: 6,
+      itemKey: 'S5L6_num_41',
+      explicit: false
+    });
+    assert.equal(getReplaced(), '/index.html#u5/l6@S5L6_num_41');
+  });
+
+  it('falls back to Unit 1 Lesson 1 on bare URL when no bookmark is saved', () => {
+    const getReplaced = setupBrowserMock('', '');
+    store.bookmark = null;
+
+    const router = new AppRouter(() => {}, () => {});
+    const resolved = router.init();
+    assert.deepEqual(resolved, {
+      view: 'lesson',
+      unit: 1,
+      lesson: 1,
+      explicit: false
+    });
+    assert.equal(getReplaced(), '/index.html#u1/l1');
+  });
+
+  it('respects explicit URL hash over saved bookmark', () => {
+    setupBrowserMock('#u2/l3', '');
+    store.bookmark = {
+      lessonKey: 'S5L6',
+      stage: 5,
+      lesson: 6,
+      itemId: 'S5L6_num_41',
+      arabic: 'قُلْ'
+    };
+
+    const router = new AppRouter(() => {}, () => {});
+    const resolved = router.init();
+    assert.deepEqual(resolved, {
+      view: 'lesson',
+      unit: 2,
+      lesson: 3,
+      explicit: true
+    });
   });
 });

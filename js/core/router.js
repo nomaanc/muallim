@@ -151,7 +151,17 @@ export class AppRouter {
   init() {
     const parsed = parseRoute(window.location.hash, window.location.search);
     this.hasExplicitInitialRoute = Boolean(parsed);
-    const target = parsed || { view: /** @type {const} */ ('lesson'), unit: 1, lesson: 1 };
+    const bm = !parsed && store.bookmark && Number(store.bookmark.stage) >= 1 && Number(store.bookmark.lesson) >= 1
+      ? store.bookmark
+      : null;
+    const target = parsed || (bm
+      ? {
+          view: /** @type {const} */ ('lesson'),
+          unit: Math.min(7, Math.max(1, Number(bm.stage))),
+          lesson: Math.max(1, Number(bm.lesson)),
+          ...(bm.itemId ? { itemKey: String(bm.itemId) } : {})
+        }
+      : { view: /** @type {const} */ ('lesson'), unit: 1, lesson: 1 });
 
     if (target.view === 'lesson') {
       const hashStr = formatRouteHash(target.unit, target.lesson, target.itemKey);
