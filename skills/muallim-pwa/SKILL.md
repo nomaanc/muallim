@@ -53,7 +53,7 @@ workspace: e:\AIPROJECTS\PROJECTS\translate-hinglish-skill\pwa\
 | `data/exams/mushaf_showcase.json` | Page 176 6-passage Mushaf comprehension showcase |
 | `data/search-index.json` | Compact 10-field index (`{ id, s, l, ar, tr, hn, en, ur, hi, root }`) for all `14,956` items |
 | `sw.js`, `manifest.json` | Service Worker (`muallim-v7.0.0-cache`) with Stale-While-Revalidate shell and lazy dataset caching |
-| `docs/book-mind.md` | Authoritative curriculum specification & pedagogical reference (excluded from deploy) |
+| `docs/book-mind.md`, `docs/book-mind-unit1.md`..`unit7.md` | Authoritative curriculum specification hub & 7 per-unit pedagogical modules (excluded from deploy) |
 
 ---
 

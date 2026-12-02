@@ -45,8 +45,8 @@ test.describe("Muallim ul-Qur'an v7.0 E2E Playtest Suite", () => {
       await expect(page.locator('#grammar-visual-mount')).toBeAttached();
     }
 
-    // Verify S7L6 3-column grid renders all 89 cards (35 original + 54 backfilled)
-    await expect(page.locator('#lesson-content-mount .bidi-grid.cols-3 .vocab-card')).toHaveCount(89);
+    // Verify S7L6 scan-exact 3-column grids render all 43 cards (37 p. 126 verb pairs + 6 p. 131 أَرَأَيْتَ pairs)
+    await expect(page.locator('#lesson-content-mount .bidi-grid.cols-3 .vocab-card')).toHaveCount(43);
 
     // Verify S5L6 RTL order (first 4 cards)
     await page.goto('./index.html#u5/l6');
@@ -972,6 +972,83 @@ test.describe("Muallim ul-Qur'an v7.0 E2E Playtest Suite", () => {
     await expect(grid13Cards).toHaveCount(12);
     await expect(grid13Cards.nth(0)).toContainText('مَحْرُومُونَ');
     await expect(grid13Cards.nth(1)).toContainText('مُخْلِصُونَ');
+
+    expect(errors).toEqual([]);
+  });
+
+  test('Flow 29 (n): Audited Unit 6 & 7 case studies (U6L8, U6L14, U6L17, U6L19, U7L5, U7L9) render scan-exact splits, grids, slashes & zero leaks', async ({ page }) => {
+    const errors = trackPageErrors(page);
+
+    // U6L8: 13-item cols-2 grid, 21 Believers verses, 20-item cols-3 grid, 24 Deviants verses
+    await page.goto('./index.html#u6/l8');
+    const u6l8 = page.locator('#lesson-content-mount');
+    await expect(u6l8.locator('.bidi-grid.cols-2').first().locator('.vocab-card')).toHaveCount(13);
+    await expect(u6l8.locator('.bidi-grid.cols-2').first().locator('.vocab-card').first()).toContainText('الَّذِينَ يُؤْمِنُونَ');
+    await expect(u6l8.locator('.bidi-grid.cols-2').nth(1).locator('.vocab-card')).toHaveCount(21);
+    await expect(u6l8.locator('.bidi-grid.cols-3').first().locator('.vocab-card')).toHaveCount(20);
+    await expect(u6l8.locator('.bidi-grid.cols-2').nth(2).locator('.vocab-card')).toHaveCount(24);
+    await expect(u6l8).not.toContainText('<span');
+    await expect(u6l8).not.toContainText('<b>');
+
+    // U6L14: 32-item cols-3 grid + two split verse lists (54 + 33)
+    await page.goto('./index.html#u6/l14');
+    const u6l14 = page.locator('#lesson-content-mount');
+    const u6l14Grid = u6l14.locator('.bidi-grid.cols-3').first().locator('.vocab-card');
+    await expect(u6l14Grid).toHaveCount(32);
+    await expect(u6l14Grid.first()).toContainText('لَا تَدْخُلُوا');
+    await expect(u6l14Grid.last()).toContainText('لَا تَهِنُوا');
+    await expect(u6l14.locator('.bidi-grid.cols-2').nth(0).locator('.vocab-card')).toHaveCount(54);
+    await expect(u6l14.locator('.bidi-grid.cols-2').nth(1).locator('.vocab-card')).toHaveCount(33);
+
+    // U6L17: 22-item cols-4 grid, sub-banners, 7-item cols-4 grid, Tayyar rahiye grace box
+    await page.goto('./index.html#u6/l17');
+    const u6l17 = page.locator('#lesson-content-mount');
+    const u6l17Cols4 = u6l17.locator('.bidi-grid.cols-4');
+    await expect(u6l17Cols4.nth(0).locator('.vocab-card')).toHaveCount(22);
+    await expect(u6l17Cols4.nth(0).locator('.vocab-card').first()).toContainText('أَنْ يَأْكُلَ');
+    await expect(u6l17Cols4.nth(0).locator('.vocab-card').last()).toContainText('أَنْ يُخَفِّفَ');
+    await expect(u6l17Cols4.nth(1).locator('.vocab-card')).toHaveCount(7);
+    await expect(u6l17).toContainText('عَسَىٰ أَنْ');
+    await expect(u6l17).toContainText('مَا كَانَ لِفُلَانٍ أَنْ');
+    await expect(u6l17.locator('.grace-card').last()).toContainText('Abhi toh mukammal aayaat');
+
+    // U6L19: 3 separate cols-3 grids (12, 6, 12) + 4 verse lists (14, 14, 28, 7)
+    await page.goto('./index.html#u6/l19');
+    const u6l19 = page.locator('#lesson-content-mount');
+    const u6l19Cols3 = u6l19.locator('.bidi-grid.cols-3');
+    await expect(u6l19Cols3).toHaveCount(3);
+    await expect(u6l19Cols3.nth(0).locator('.vocab-card')).toHaveCount(12);
+    await expect(u6l19Cols3.nth(0).locator('.vocab-card').first()).toContainText('لَمْ يَعْلَمْ');
+    await expect(u6l19Cols3.nth(1).locator('.vocab-card')).toHaveCount(6);
+    await expect(u6l19Cols3.nth(2).locator('.vocab-card')).toHaveCount(12);
+    const u6l19Cols2 = u6l19.locator('.bidi-grid.cols-2');
+    await expect(u6l19Cols2).toHaveCount(4);
+    await expect(u6l19Cols2.nth(0).locator('.vocab-card')).toHaveCount(14);
+    await expect(u6l19Cols2.nth(1).locator('.vocab-card')).toHaveCount(14);
+    await expect(u6l19Cols2.nth(2).locator('.vocab-card')).toHaveCount(28);
+    await expect(u6l19Cols2.nth(3).locator('.vocab-card')).toHaveCount(7);
+
+    // U7L5: 23-item cols-2 grid, 23 mini-groups, clause stepper slashes, At-Taghabun showcase
+    await page.goto('./index.html#u7/l5');
+    const u7l5 = page.locator('#lesson-content-mount');
+    const u7l5First = u7l5.locator('.bidi-grid.cols-2').first().locator('.vocab-card');
+    await expect(u7l5First).toHaveCount(23);
+    await expect(u7l5First.first()).toContainText('آمَنْتُ');
+    await expect(u7l5First.last()).toContainText('أَعْلَنْتُ');
+    await expect(u7l5.locator('.clause-stepper .clause-slash-sep').first()).toBeVisible();
+    await expect(u7l5.locator('.grace-card').last()).toContainText('At-Taghabun');
+    await expect(u7l5).not.toContainText('<span');
+
+    // U7L9: 14-item cols-3 grid, 8-item cols-4 grid, 20-item cols-2 + 15 + 3 verses, clause stepper
+    await page.goto('./index.html#u7/l9');
+    const u7l9 = page.locator('#lesson-content-mount');
+    await expect(u7l9.locator('.bidi-grid.cols-3').first().locator('.vocab-card')).toHaveCount(14);
+    await expect(u7l9.locator('.bidi-grid.cols-3').first().locator('.vocab-card').first()).toContainText('قُتِلُوا');
+    await expect(u7l9.locator('.bidi-grid.cols-4').first().locator('.vocab-card')).toHaveCount(8);
+    await expect(u7l9.locator('.bidi-grid.cols-3').nth(1).locator('.vocab-card')).toHaveCount(3);
+    await expect(u7l9.locator('.clause-stepper .clause-slash-sep').first()).toBeVisible();
+    await expect(u7l9).not.toContainText('<span');
+    await expect(u7l9).not.toContainText('<b>');
 
     expect(errors).toEqual([]);
   });

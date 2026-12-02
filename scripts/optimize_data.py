@@ -15,7 +15,7 @@ Operations:
    `"Stage 3"` -> `"Unit 3"` in U3L1 `rule_paragraph`.
 4. Emits minified `data/unit1.json`..`data/unit7.json` and 114 minified
    per-lesson chunks `data/lessons/s{u}l{l}.json` (< 350 KB each).
-5. Rebuilds `data/search-index.json` (14,963 entries `{id, s, l, ar, tr, hn, en, ur, hi, root}`)
+5. Rebuilds `data/search-index.json` (14,438 entries `{id, s, l, ar, tr, hn, en, ur, hi, root}`)
    with shadda consonant doubling, sun-letter assimilation, and taa-marbootah
    variants in `transliterate_arabic()`.
 6. Syncs `data/metadata.json` counts, lesson metadata, and `title_i18n` while

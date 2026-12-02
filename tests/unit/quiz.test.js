@@ -103,7 +103,7 @@ describe('quiz.js — extractMorphChallenge() Units 5-7 edge cases', () => {
 
   it('extracts nonroot + nonroot particle phrase from U6L17 (أَنْ يَغْفِرَ)', () => {
     const items = loadLessonItems('s6l17');
-    const item = items.find(it => it.id === 's6l17_grid_w1');
+    const item = items.find(it => it.id === 's6l17_s4_9');
     assert.ok(item);
     const ch = extractMorphChallenge(item);
     assert.ok(ch);
@@ -111,7 +111,7 @@ describe('quiz.js — extractMorphChallenge() Units 5-7 edge cases', () => {
     assert.equal(ch.root, 'يَغْفِرَ');
     assert.equal(ch.suffix, '');
     assert.equal(ch.target, 'أَنْ يَغْفِرَ');
-    assert.equal(ch.baseHint, 'يَغْفِرُ');
+    assert.equal(ch.baseHint, '');
   });
 
   it('handles intra-word affixes and returns null when nonroot is absent', () => {
