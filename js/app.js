@@ -686,7 +686,7 @@ function renderSettingsBody() {
         </section>
 
         <section class="settings-section">
-          <label class="field-label">App Version &amp; Cache (v7.1.0)</label>
+          <label class="field-label">App Version &amp; Cache (v7.1.1)</label>
           <p class="search-status-line" style="margin:0 0 6px">If an older version appears cached on your device, clear the offline cache and reload fresh.</p>
           <div class="lesson-action-group">
             <button type="button" class="btn-secondary btn-sm" id="btn-force-refresh">Force Refresh App</button>

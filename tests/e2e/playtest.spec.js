@@ -1053,4 +1053,49 @@ test.describe("Muallim ul-Qur'an v7.0 E2E Playtest Suite", () => {
     expect(errors).toEqual([]);
   });
 
+  test('Flow 30 (o): Mobile dialogs (Units & Lessons, Settings) expand body with flex-basis auto instead of collapsing', async ({ page }) => {
+    const errors = trackPageErrors(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('./index.html#u5/l20');
+
+    // Units & Lessons modal
+    await page.click('#btn-lesson-picker');
+    const pickerDlg = page.locator('#lesson-picker-dialog');
+    await expect(pickerDlg).toHaveAttribute('open', '');
+    await expect(pickerDlg.locator('.unit-tab-card').first()).toBeVisible();
+    const pickerMetrics = await pickerDlg.evaluate((dlg) => {
+      const body = dlg.querySelector('.dialog-body');
+      return {
+        dlgH: dlg.getBoundingClientRect().height,
+        bodyH: body.getBoundingClientRect().height,
+        bodyBasis: getComputedStyle(body).flexBasis,
+        maxAllowed: window.innerHeight * 0.86 + 2,
+      };
+    });
+    expect(pickerMetrics.bodyBasis).toBe('auto');
+    expect(pickerMetrics.bodyH).toBeGreaterThan(250);
+    expect(pickerMetrics.dlgH).toBeLessThanOrEqual(pickerMetrics.maxAllowed);
+    await page.click('[data-close-dialog="lesson-picker-dialog"]');
+
+    // Settings & Sync modal
+    await page.click('#btn-open-settings');
+    const settingsDlg = page.locator('#settings-dialog');
+    await expect(settingsDlg).toHaveAttribute('open', '');
+    const settingsMetrics = await settingsDlg.evaluate((dlg) => {
+      const body = dlg.querySelector('.dialog-body');
+      return {
+        dlgH: dlg.getBoundingClientRect().height,
+        bodyH: body.getBoundingClientRect().height,
+        bodyBasis: getComputedStyle(body).flexBasis,
+        maxAllowed: window.innerHeight * 0.86 + 2,
+      };
+    });
+    expect(settingsMetrics.bodyBasis).toBe('auto');
+    expect(settingsMetrics.bodyH).toBeGreaterThan(250);
+    expect(settingsMetrics.dlgH).toBeLessThanOrEqual(settingsMetrics.maxAllowed);
+    await page.click('[data-close-dialog="settings-dialog"]');
+
+    expect(errors).toEqual([]);
+  });
+
 });

@@ -1614,6 +1614,8 @@
     background-color: var(--bg-surface);
     color: var(--ink-primary);
     width: min(640px, calc(100% - 24px));
+    height: auto;
+    max-height: min(86vh, 760px);
     max-height: min(86dvh, 760px);
     margin: auto;
     padding: 0;
@@ -1663,7 +1665,8 @@
     padding: var(--space-4);
     overflow-y: auto;
     overscroll-behavior: contain;
-    flex: 1;
+    /* flex-basis: auto prevents iOS Safari from collapsing an auto-height <dialog> body to its padding */
+    flex: 1 1 auto;
     min-height: 0;
   }
 
