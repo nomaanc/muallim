@@ -8,12 +8,14 @@
 import { store } from './store.js';
 import { audioPlayer } from './audio.js';
 import { AudioFX } from '../audio-fx.js';
+import { collectLessonItems, buildCustomExamSpec, renderPrintableExamHtml } from './exam-pdf.js';
 
 const ICON_PLAY = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>`;
 const ICON_SPEAK = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>`;
 const ICON_CLOCK = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
 
 const EXAM_TABS = [
+  { id: 'custom', label: 'Exam PDF', marks: 0, timed: false },
   { id: 'vol1', label: 'Vol. 1 (Units 1-3)', marks: 50, timed: false },
   { id: 'u4', label: 'Unit 4', marks: 50, timed: false },
   { id: 'u5', label: 'Unit 5', marks: 60, timed: false },
@@ -273,12 +275,29 @@ export class ExamsController {
     /** @type {Set<string>} */
     this._revealedAnswers = new Set();
     this._submitted = false;
+    this._customInitialized = false;
+    this._customState = {
+      unit: 1,
+      scopeMode: /** @type {'unit' | 'lessons'} */ ('unit'),
+      selectedLessons: /** @type {number[]} */ ([]),
+      source: /** @type {'all' | 'starred'} */ ('all'),
+      direction: /** @type {'ar-to-hn' | 'hn-to-ar' | 'both'} */ ('both'),
+      count: 15,
+      generating: false,
+      lastSpec: /** @type {any} */ (null),
+      lastHtml: ''
+    };
   }
 
   destroy() {
     if (this._timerId) {
       clearInterval(this._timerId);
       this._timerId = 0;
+    }
+    if (typeof document !== 'undefined') {
+      document.body.classList.remove('is-printing-exam');
+      const sheet = document.getElementById('exam-print-sheet');
+      if (sheet) sheet.innerHTML = '';
     }
     audioPlayer.stop();
   }
@@ -321,9 +340,9 @@ export class ExamsController {
   }
 
   /**
-   * Render Summative Model Exam View (#exam/vol1|u4|u5|u7).
+   * Render Summative Model Exam View (#exam/vol1|u4|u5|u7|custom).
    * @param {HTMLElement} mount
-   * @param {'vol1' | 'u4' | 'u5' | 'u7'} examId
+   * @param {'vol1' | 'u4' | 'u5' | 'u7' | 'custom'} examId
    * @param {{
    *   onNavigateLesson?: (u: number, l: number) => void,
    *   onOpenExam?: (id: string) => void,
@@ -333,10 +352,14 @@ export class ExamsController {
    */
   async renderExamView(mount, examId = 'vol1', callbacks = {}) {
     this.destroy();
-    const id = /** @type {'vol1' | 'u4' | 'u5' | 'u7'} */ (
-      ['vol1', 'u4', 'u5', 'u7'].includes(examId) ? examId : 'vol1'
+    const id = /** @type {'vol1' | 'u4' | 'u5' | 'u7' | 'custom'} */ (
+      ['custom', 'vol1', 'u4', 'u5', 'u7'].includes(examId) ? examId : 'vol1'
     );
     this._activeExamId = id;
+    if (id === 'custom') {
+      await this.renderCustomExamBuilder(mount, callbacks);
+      return;
+    }
     this._grades = {};
     this._revealedAnswers = new Set();
     this._submitted = false;
@@ -454,7 +477,7 @@ export class ExamsController {
 
     const tabsHtml = EXAM_TABS.map(t => `
       <button type="button" class="exam-tab-btn ${t.id === examId ? 'active' : ''}" data-switch-exam="${t.id}">
-        ${esc(t.label)} · ${t.marks}m
+        ${esc(t.label)}${t.marks > 0 ? ` · ${t.marks}m` : ''}
       </button>
     `).join('');
 
@@ -1290,6 +1313,359 @@ export class ExamsController {
     });
     mount.querySelector('#spiral-back-lesson')?.addEventListener('click', () => {
       callbacks.onNavigateLesson?.(store.currentUnit, store.currentLesson);
+    });
+  }
+
+  /**
+   * Render Custom Exam PDF Generator (#exam/custom).
+   * @param {HTMLElement} mount
+   * @param {{
+   *   onNavigateLesson?: (u: number, l: number) => void,
+   *   onOpenExam?: (id: string) => void,
+   *   onNotify?: (msg: string) => void,
+   *   onOpenRoute?: (hash: string) => void
+   * }} [callbacks]
+   */
+  async renderCustomExamBuilder(mount, callbacks = {}) {
+    await store.loadMetadata();
+    if (!this._customInitialized) {
+      this._customInitialized = true;
+      this._customState.unit = Math.min(7, Math.max(1, Number(store.currentUnit) || 1));
+    }
+
+    const st = this._customState;
+    const unitsMeta = Array.isArray(store.metadata?.units) ? store.metadata.units : [];
+    const unitMeta = unitsMeta[st.unit - 1] || null;
+    const lessonCount = Number(unitMeta?.lessonCount) || store.getUnitLessonCount(st.unit);
+    const lessonsList = Array.isArray(unitMeta?.lessons) && unitMeta.lessons.length > 0
+      ? unitMeta.lessons
+      : Array.from({ length: lessonCount }, (_, i) => ({ number: i + 1, title: `Lesson ${i + 1}` }));
+
+    const validIds = new Set(lessonsList.map(l => Number(l.number)));
+    st.selectedLessons = st.selectedLessons.filter(n => validIds.has(n));
+    if (st.scopeMode === 'lessons' && st.selectedLessons.length === 0) {
+      const defLid = st.unit === store.currentUnit && validIds.has(store.currentLesson)
+        ? store.currentLesson
+        : Number(lessonsList[0]?.number || 1);
+      st.selectedLessons = [defLid];
+    }
+
+    const allowedSet = st.scopeMode === 'lessons' ? new Set(st.selectedLessons) : null;
+    const scopeLabel = st.scopeMode === 'unit'
+      ? `Unit ${st.unit} (Whole Unit, ${lessonsList.length} lessons)`
+      : `Unit ${st.unit} (Lessons ${[...st.selectedLessons].sort((a, b) => a - b).join(', ')})`;
+
+    const starredInScope = (store.favs || []).filter(f => {
+      if (!f || Number(f.stage || f.unit) !== st.unit) return false;
+      if (!allowedSet) return true;
+      return allowedSet.has(Number(f.lesson));
+    }).length;
+
+    const totalMarks = st.count * 2;
+    const tabsHtml = EXAM_TABS.map(t => `
+      <button type="button" class="exam-tab-btn ${t.id === 'custom' ? 'active' : ''}" data-switch-exam="${t.id}">
+        ${esc(t.label)}${t.marks > 0 ? ` · ${t.marks}m` : ''}
+      </button>
+    `).join('');
+
+    const sourceHint = st.source === 'starred'
+      ? (starredInScope >= st.count
+        ? `${starredInScope} starred cards found in scope — all ${st.count} questions will come from starred items (${totalMarks} Marks).`
+        : `${starredInScope} starred card(s) in scope — remaining ${st.count - starredInScope} will auto-fill from long verses & clauses (${totalMarks} Marks).`)
+      : `Long Qur'anic verses & multi-word clauses are prioritized for difficulty (${totalMarks} Marks).`;
+
+    mount.innerHTML = `
+      <div class="exam-shell">
+        <div class="exam-tabs-row">
+          ${tabsHtml}
+          <button type="button" class="btn-ghost btn-sm" id="exam-nav-mushaf">Mushaf 85%</button>
+          <button type="button" class="btn-ghost btn-sm" id="exam-nav-spiral">9-Pillar Explorer</button>
+        </div>
+
+        <header class="exam-header-card">
+          <div class="exam-section-head" style="border-bottom:none; padding-bottom:0;">
+            <div>
+              <div class="lesson-kicker">Printable Question Paper &bull; 2 Marks Each</div>
+              <h1 class="lesson-title">Custom Exam PDF Generator</h1>
+              <p class="search-status-line" style="margin:4px 0 0;">
+                Questions only with blank writing underlines below each prompt. Formatted cleanly for A4 Save as PDF.
+              </p>
+            </div>
+            <button type="button" class="btn-ghost btn-sm" id="exam-back-lesson">Back to Lesson</button>
+          </div>
+        </header>
+
+        <section class="exam-section-card exam-pdf-builder" aria-label="Exam Configuration">
+          <div class="exam-pdf-field">
+            <span class="field-label">1. Select Unit &amp; Lessons</span>
+            <div class="exam-tabs-row" role="group" aria-label="Select Unit">
+              ${Array.from({ length: 7 }, (_, i) => i + 1).map(u => `
+                <button type="button" class="exam-tab-btn ${st.unit === u ? 'active' : ''}" data-pdf-unit="${u}">
+                  Unit ${u}
+                </button>
+              `).join('')}
+            </div>
+
+            <div class="segmented-tabs" role="group" aria-label="Lesson scope" style="margin-top:8px;">
+              <button type="button" class="seg-tab ${st.scopeMode === 'unit' ? 'active' : ''}" data-pdf-scope="unit">
+                Whole Unit (${lessonsList.length} lessons)
+              </button>
+              <button type="button" class="seg-tab ${st.scopeMode === 'lessons' ? 'active' : ''}" data-pdf-scope="lessons">
+                Specific Lessons (${st.scopeMode === 'lessons' ? st.selectedLessons.length : lessonsList.length})
+              </button>
+            </div>
+
+            ${st.scopeMode === 'lessons' ? `
+              <div class="exam-pdf-lesson-toolbar">
+                <span class="search-status-line" style="margin:0;">Tap lessons to include in Unit ${st.unit}:</span>
+                <div class="lesson-action-group">
+                  <button type="button" class="btn-ghost btn-sm" id="btn-pdf-lessons-all">Select All</button>
+                  <button type="button" class="btn-ghost btn-sm" id="btn-pdf-lessons-one">First Only</button>
+                </div>
+              </div>
+              <div class="exam-pdf-lesson-grid" role="group" aria-label="Lessons in Unit ${st.unit}">
+                ${lessonsList.map(l => {
+                  const lid = Number(l.number);
+                  const active = st.selectedLessons.includes(lid);
+                  return `
+                    <button
+                      type="button"
+                      class="exam-pdf-lesson-chip ${active ? 'active' : ''}"
+                      data-pdf-lesson="${lid}"
+                      title="${esc(l.title || `Lesson ${lid}`)}"
+                      aria-pressed="${active}">
+                      L${lid}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="exam-pdf-field">
+            <span class="field-label">2. Question Source Pool</span>
+            <div class="segmented-tabs" role="group" aria-label="Card source">
+              <button type="button" class="seg-tab ${st.source === 'all' ? 'active' : ''}" data-pdf-source="all">
+                All Cards (Prefer Long)
+              </button>
+              <button type="button" class="seg-tab ${st.source === 'starred' ? 'active' : ''}" data-pdf-source="starred">
+                Starred Only (${starredInScope})
+              </button>
+            </div>
+          </div>
+
+          <div class="exam-pdf-field">
+            <span class="field-label">3. Translation Direction</span>
+            <div class="segmented-tabs" role="group" aria-label="Question direction">
+              <button type="button" class="seg-tab ${st.direction === 'ar-to-hn' ? 'active' : ''}" data-pdf-dir="ar-to-hn">
+                Arabic to Hinglish
+              </button>
+              <button type="button" class="seg-tab ${st.direction === 'hn-to-ar' ? 'active' : ''}" data-pdf-dir="hn-to-ar">
+                Hinglish to Arabic
+              </button>
+              <button type="button" class="seg-tab ${st.direction === 'both' ? 'active' : ''}" data-pdf-dir="both">
+                Both
+              </button>
+            </div>
+          </div>
+
+          <div class="exam-pdf-field">
+            <span class="field-label">4. Number of Questions (2 Marks Each)</span>
+            <div class="segmented-tabs" role="group" aria-label="Question count">
+              ${[10, 15, 20, 25].map(n => `
+                <button type="button" class="seg-tab ${st.count === n ? 'active' : ''}" data-pdf-count="${n}">
+                  ${n} (${n * 2}m)
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="exam-pdf-summary-bar">
+            <p class="search-status-line" id="exam-pdf-status" style="margin:0;">${esc(sourceHint)}</p>
+            <div class="lesson-action-group">
+              ${st.lastHtml ? `<button type="button" class="btn-secondary" id="btn-reprint-exam-pdf">Print / Save Current</button>` : ''}
+              <button type="button" class="btn-primary" id="btn-generate-exam-pdf" ${st.generating ? 'disabled' : ''}>
+                ${st.generating ? 'Generating PDF...' : 'Generate Exam PDF'}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        ${st.lastHtml ? `
+          <section class="exam-section-card exam-pdf-preview-wrap" aria-label="Generated Exam Paper Preview">
+            <div class="exam-section-head">
+              <h2 class="section-title">Paper Preview (${st.lastSpec?.questions?.length || 0} Questions &bull; ${st.lastSpec?.totalMarks || 0} Marks)</h2>
+              <span class="exam-marks-badge">${esc(st.lastSpec?.backfilledCount > 0 ? `${st.lastSpec.starredUsed} Starred + ${st.lastSpec.backfilledCount} Auto-Filled` : (st.lastSpec?.source === 'starred' ? 'Starred Only' : 'Long Clauses Priority'))}</span>
+            </div>
+            <div class="exam-pdf-preview-frame">
+              ${st.lastHtml}
+            </div>
+          </section>
+        ` : ''}
+      </div>
+    `;
+
+    // Sync printable container if paper already generated
+    const printSheet = document.getElementById('exam-print-sheet');
+    if (printSheet) {
+      printSheet.innerHTML = st.lastHtml || '';
+      document.body.classList.toggle('is-printing-exam', Boolean(st.lastHtml));
+    }
+
+    mount.querySelectorAll('[data-switch-exam]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextId = btn.getAttribute('data-switch-exam') || 'vol1';
+        if (callbacks.onOpenExam) callbacks.onOpenExam(nextId);
+        else if (callbacks.onOpenRoute) callbacks.onOpenRoute(`#exam/${nextId}`);
+        else this.renderExamView(mount, /** @type {any} */ (nextId), callbacks);
+      });
+    });
+
+    mount.querySelector('#exam-nav-mushaf')?.addEventListener('click', () => {
+      if (callbacks.onOpenRoute) callbacks.onOpenRoute('#mushaf-check');
+      else this.renderMushafShowcase(mount, callbacks);
+    });
+    mount.querySelector('#exam-nav-spiral')?.addEventListener('click', () => {
+      if (callbacks.onOpenRoute) callbacks.onOpenRoute('#spiral');
+      else this.renderSpiralExplorer(mount, {}, callbacks);
+    });
+    mount.querySelector('#exam-back-lesson')?.addEventListener('click', () => {
+      callbacks.onNavigateLesson?.(store.currentUnit, store.currentLesson);
+    });
+
+    mount.querySelectorAll('[data-pdf-unit]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextU = Number(btn.getAttribute('data-pdf-unit')) || 1;
+        if (st.unit !== nextU) {
+          st.unit = nextU;
+          st.selectedLessons = [];
+          this.renderCustomExamBuilder(mount, callbacks);
+        }
+      });
+    });
+
+    mount.querySelectorAll('[data-pdf-scope]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextScope = /** @type {'unit' | 'lessons'} */ (btn.getAttribute('data-pdf-scope') || 'unit');
+        if (st.scopeMode !== nextScope) {
+          st.scopeMode = nextScope;
+          this.renderCustomExamBuilder(mount, callbacks);
+        }
+      });
+    });
+
+    mount.querySelectorAll('[data-pdf-lesson]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const lid = Number(btn.getAttribute('data-pdf-lesson'));
+        if (!Number.isFinite(lid)) return;
+        const exists = st.selectedLessons.includes(lid);
+        if (exists && st.selectedLessons.length === 1) {
+          callbacks.onNotify?.('Keep at least 1 lesson selected, or switch to Whole Unit.');
+          return;
+        }
+        st.selectedLessons = exists
+          ? st.selectedLessons.filter(n => n !== lid)
+          : [...st.selectedLessons, lid];
+        this.renderCustomExamBuilder(mount, callbacks);
+      });
+    });
+
+    mount.querySelector('#btn-pdf-lessons-all')?.addEventListener('click', () => {
+      st.selectedLessons = lessonsList.map(l => Number(l.number));
+      this.renderCustomExamBuilder(mount, callbacks);
+    });
+    mount.querySelector('#btn-pdf-lessons-one')?.addEventListener('click', () => {
+      st.selectedLessons = [Number(lessonsList[0]?.number || 1)];
+      this.renderCustomExamBuilder(mount, callbacks);
+    });
+
+    mount.querySelectorAll('[data-pdf-source]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        st.source = /** @type {'all' | 'starred'} */ (btn.getAttribute('data-pdf-source') || 'all');
+        this.renderCustomExamBuilder(mount, callbacks);
+      });
+    });
+
+    mount.querySelectorAll('[data-pdf-dir]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        st.direction = /** @type {'ar-to-hn' | 'hn-to-ar' | 'both'} */ (btn.getAttribute('data-pdf-dir') || 'both');
+        this.renderCustomExamBuilder(mount, callbacks);
+      });
+    });
+
+    mount.querySelectorAll('[data-pdf-count]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        st.count = Number(btn.getAttribute('data-pdf-count')) || 15;
+        this.renderCustomExamBuilder(mount, callbacks);
+      });
+    });
+
+    const triggerPrint = () => {
+      requestAnimationFrame(() => {
+        if (typeof window.print === 'function') {
+          try {
+            window.print();
+          } catch (err) {
+            console.warn('[ExamPDF] Print call skipped:', err);
+          }
+        }
+      });
+    };
+
+    mount.querySelector('#btn-reprint-exam-pdf')?.addEventListener('click', () => {
+      if (st.lastHtml) triggerPrint();
+    });
+
+    mount.querySelector('#btn-generate-exam-pdf')?.addEventListener('click', async () => {
+      if (st.generating) return;
+      st.generating = true;
+      const genBtn = /** @type {HTMLButtonElement | null} */ (mount.querySelector('#btn-generate-exam-pdf'));
+      if (genBtn) {
+        genBtn.disabled = true;
+        genBtn.textContent = 'Generating PDF...';
+      }
+
+      try {
+        let lessonsData = [];
+        if (st.scopeMode === 'lessons' && typeof store.loadLessonChunk === 'function') {
+          lessonsData = (await Promise.all(
+            st.selectedLessons.map(lid => store.loadLessonChunk(st.unit, lid))
+          )).filter(Boolean);
+        } else {
+          lessonsData = await store.loadUnit(st.unit);
+        }
+
+        const pool = collectLessonItems(lessonsData, st.unit, allowedSet, store.favs || []);
+        const spec = buildCustomExamSpec({
+          pool,
+          unit: st.unit,
+          scopeLabel,
+          source: st.source,
+          direction: st.direction,
+          count: st.count
+        });
+
+        if (spec.questions.length === 0) {
+          st.generating = false;
+          callbacks.onNotify?.('No eligible questions found for the chosen Unit or Lessons.');
+          this.renderCustomExamBuilder(mount, callbacks);
+          return;
+        }
+
+        const html = renderPrintableExamHtml(spec);
+        st.lastSpec = spec;
+        st.lastHtml = html;
+        st.generating = false;
+
+        await this.renderCustomExamBuilder(mount, callbacks);
+        callbacks.onNotify?.(`Ready: ${spec.questions.length} questions (${spec.totalMarks} Marks). Select Save as PDF in the print dialog.`);
+        triggerPrint();
+      } catch (err) {
+        st.generating = false;
+        const msg = err instanceof Error ? err.message : 'Unable to load unit data';
+        callbacks.onNotify?.(`Failed to generate exam: ${msg}`);
+        this.renderCustomExamBuilder(mount, callbacks);
+      }
     });
   }
 }

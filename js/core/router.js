@@ -12,7 +12,7 @@ import { store } from './store.js';
 /**
  * @typedef {
  *   | {view: 'lesson', unit: number, lesson: number, itemKey?: string}
- *   | {view: 'exam', examId: 'vol1' | 'u4' | 'u5' | 'u7'}
+ *   | {view: 'exam', examId: 'vol1' | 'u4' | 'u5' | 'u7' | 'custom'}
  *   | {view: 'mushaf-check'}
  *   | {view: 'spiral', root?: string, pillar?: number}
  *   | {view: 'bookmarks'}
@@ -41,11 +41,11 @@ export function parseRoute(hash, search = '') {
     return { view: 'mushaf-check' };
   }
 
-  const examMatch = h.match(/^#?exam\/(vol1|u4|u5|u7)\/?$/i);
+  const examMatch = h.match(/^#?exam\/(vol1|u4|u5|u7|custom)\/?$/i);
   if (examMatch) {
     return {
       view: 'exam',
-      examId: /** @type {'vol1' | 'u4' | 'u5' | 'u7'} */ (examMatch[1].toLowerCase())
+      examId: /** @type {'vol1' | 'u4' | 'u5' | 'u7' | 'custom'} */ (examMatch[1].toLowerCase())
     };
   }
 

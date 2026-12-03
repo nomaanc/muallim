@@ -22,11 +22,12 @@ describe('router.js — parseRoute() v7.0 routes', () => {
     assert.deepEqual(parseRoute('#u9/l2'), { view: 'lesson', unit: 7, lesson: 2 });
   });
 
-  it('parses Model Exam routes (#exam/vol1, #exam/u4, #exam/u5, #exam/u7)', () => {
+  it('parses Model Exam routes (#exam/vol1, #exam/u4, #exam/u5, #exam/u7, #exam/custom)', () => {
     assert.deepEqual(parseRoute('#exam/vol1'), { view: 'exam', examId: 'vol1' });
     assert.deepEqual(parseRoute('#exam/u4'), { view: 'exam', examId: 'u4' });
     assert.deepEqual(parseRoute('#exam/u5'), { view: 'exam', examId: 'u5' });
     assert.deepEqual(parseRoute('#exam/u7'), { view: 'exam', examId: 'u7' });
+    assert.deepEqual(parseRoute('#exam/custom'), { view: 'exam', examId: 'custom' });
     assert.equal(parseRoute('#exam/unknown'), null);
   });
 

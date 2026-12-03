@@ -1098,4 +1098,82 @@ test.describe("Muallim ul-Qur'an v7.0 E2E Playtest Suite", () => {
     expect(errors).toEqual([]);
   });
 
+  test('Flow 31 (p): Mobile Exam bottom tab replaces Hide & Custom Exam PDF Builder generates printable A4 sheet', async ({ page }) => {
+    const errors = trackPageErrors(page);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('./index.html#u5/l6');
+    await expect(page.locator('.lesson-banner-title')).toBeVisible();
+
+    // Hide button (#mbar-student) replaced by Exam (#mbar-exam) next to Drill
+    await expect(page.locator('#mbar-student')).toHaveCount(0);
+    await expect(page.locator('#mbar-exam')).toBeVisible();
+    await expect(page.locator('#mbar-exam')).toContainText('Exam');
+
+    // Star 1 card in U5L6 to test Starred Only backfill later
+    const firstStarBtn = page.locator('.vocab-card [data-action="toggle-star"]').first();
+    await firstStarBtn.click();
+    await expect(firstStarBtn).toHaveClass(/starred/);
+
+    // Spy window.print() so Chromium headless never blocks
+    await page.evaluate(() => {
+      /** @type {any} */ (window).__printCalls = 0;
+      window.print = () => { /** @type {any} */ (window).__printCalls++; };
+    });
+
+    // Open Custom Exam PDF Generator from mobile bottom bar
+    await page.click('#mbar-exam');
+    await expect(page.locator('.exam-pdf-builder')).toBeVisible();
+    await expect(page.locator('#current-lesson-label')).toHaveText('Exam PDF Generator');
+
+    // Select Specific Lessons (L6 + L7), All Cards, Both directions, 15 questions (30 Marks)
+    await page.click('[data-pdf-scope="lessons"]');
+    await page.click('[data-pdf-lesson="7"]');
+    await page.click('[data-pdf-source="all"]');
+    await page.click('[data-pdf-dir="both"]');
+    await page.click('[data-pdf-count="15"]');
+    await page.click('#btn-generate-exam-pdf');
+
+    await expect(page.locator('.exam-pdf-preview-wrap')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => /** @type {any} */ (window).__printCalls)).toBe(1);
+    const firstRun = await page.evaluate(() => ({
+      prints: /** @type {any} */ (window).__printCalls,
+      isPrintingClass: document.body.classList.contains('is-printing-exam'),
+      qCount: document.querySelectorAll('#exam-print-sheet .print-q-item').length,
+      lineCount: document.querySelectorAll('#exam-print-sheet .print-answer-line').length,
+      secCount: document.querySelectorAll('#exam-print-sheet .print-exam-section').length,
+      text: document.querySelector('#exam-print-sheet')?.textContent || '',
+    }));
+    expect(firstRun.prints).toBe(1);
+    expect(firstRun.isPrintingClass).toBe(true);
+    expect(firstRun.qCount).toBe(15);
+    expect(firstRun.lineCount).toBeGreaterThanOrEqual(15);
+    expect(firstRun.secCount).toBe(2);
+    expect(firstRun.text).toContain('30 Marks');
+
+    // Switch to Starred Only (1 starred -> auto-fills 9 more for 10 questions / 20 Marks)
+    await page.click('[data-pdf-source="starred"]');
+    await expect(page.locator('#exam-pdf-status')).toContainText('auto-fill');
+    await page.click('[data-pdf-count="10"]');
+    await page.click('#btn-generate-exam-pdf');
+
+    await expect.poll(() => page.evaluate(() => /** @type {any} */ (window).__printCalls)).toBe(2);
+    const secondRun = await page.evaluate(() => ({
+      prints: /** @type {any} */ (window).__printCalls,
+      qCount: document.querySelectorAll('#exam-print-sheet .print-q-item').length,
+      text: document.querySelector('#exam-print-sheet')?.textContent || '',
+    }));
+    expect(secondRun.prints).toBe(2);
+    expect(secondRun.qCount).toBe(10);
+    expect(secondRun.text).toContain('20 Marks');
+
+    // Returning to lesson cleans up is-printing-exam
+    await page.click('#exam-back-lesson');
+    await expect(page.locator('.lesson-banner-title')).toBeVisible();
+    const cleaned = await page.evaluate(() => document.body.classList.contains('is-printing-exam'));
+    expect(cleaned).toBe(false);
+
+    expect(errors).toEqual([]);
+  });
+
 });

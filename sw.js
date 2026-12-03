@@ -1,6 +1,6 @@
 // @ts-check
-// v7.1.1 — Student-only PWA: 7 units, 114 lessons, 14,438 items, 570 quizzes, 4 model exams, Mushaf showcase
-const CACHE_NAME = 'muallim-v7.1.1-cache';
+// v7.2.0 — Student-only PWA: 7 units, 114 lessons, 14,438 items, 570 quizzes, 4 model exams, Custom Exam PDF
+const CACHE_NAME = 'muallim-v7.2.0-cache';
 const ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const ASSETS = [
   './js/app.js',
   './js/audio-fx.js',
   './js/core/audio.js',
+  './js/core/exam-pdf.js',
   './js/core/exams.js',
   './js/core/quiz.js',
   './js/core/renderer.js',

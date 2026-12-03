@@ -330,6 +330,7 @@ function _updateChromeLabels() {
   const lbl = document.getElementById('current-lesson-label');
   if (_activeView === 'exam') {
     const examTitles = {
+      custom: 'Exam PDF Generator',
       vol1: 'Vol. 1 Model Exam',
       u4: 'Unit 4 Model Exam',
       u5: 'Unit 5 Model Exam',
@@ -364,10 +365,8 @@ function _updateChromeLabels() {
   if (hdrModeBtn) hdrModeBtn.setAttribute('aria-pressed', String(isStudent));
   if (hdrModeLbl) hdrModeLbl.textContent = isStudent ? 'Reveal All' : 'Student Mode';
 
-  const mbarStudent = document.getElementById('mbar-student');
-  const mbarStudentLbl = document.getElementById('mbar-student-label');
-  if (mbarStudent) mbarStudent.setAttribute('aria-pressed', String(isStudent));
-  if (mbarStudentLbl) mbarStudentLbl.textContent = isStudent ? 'Reveal' : 'Hide';
+  const mbarExam = document.getElementById('mbar-exam');
+  if (mbarExam) mbarExam.setAttribute('aria-pressed', String(_activeView === 'exam'));
 
   const mbarPrev = /** @type {HTMLButtonElement | null} */ (document.getElementById('mbar-prev'));
   const mbarNext = /** @type {HTMLButtonElement | null} */ (document.getElementById('mbar-next'));
@@ -686,7 +685,7 @@ function renderSettingsBody() {
         </section>
 
         <section class="settings-section">
-          <label class="field-label">App Version &amp; Cache (v7.1.1)</label>
+          <label class="field-label">App Version &amp; Cache (v7.2.0)</label>
           <p class="search-status-line" style="margin:0 0 6px">If an older version appears cached on your device, clear the offline cache and reload fresh.</p>
           <div class="lesson-action-group">
             <button type="button" class="btn-secondary btn-sm" id="btn-force-refresh">Force Refresh App</button>
@@ -1043,6 +1042,7 @@ function initApp() {
   document.getElementById('btn-lesson-picker')?.addEventListener('click', openLessonPicker);
   document.getElementById('btn-header-search')?.addEventListener('click', () => searchCtrl.open());
   document.getElementById('btn-header-drill')?.addEventListener('click', () => srsCtrl.open('srs'));
+  document.getElementById('btn-header-exam')?.addEventListener('click', () => navigateToHash('#exam/custom'));
   document.getElementById('btn-open-settings')?.addEventListener('click', () => openSettingsDialog('prefs'));
   document.getElementById('btn-header-mode')?.addEventListener('click', () => {
     store.setMode(store.mode === 'student' ? 'teacher' : 'student');
@@ -1050,9 +1050,7 @@ function initApp() {
 
   document.getElementById('mbar-prev')?.addEventListener('click', navigatePrevLesson);
   document.getElementById('mbar-next')?.addEventListener('click', navigateNextLesson);
-  document.getElementById('mbar-student')?.addEventListener('click', () => {
-    store.setMode(store.mode === 'student' ? 'teacher' : 'student');
-  });
+  document.getElementById('mbar-exam')?.addEventListener('click', () => navigateToHash('#exam/custom'));
   document.getElementById('mbar-drill')?.addEventListener('click', () => srsCtrl.open('srs'));
   document.getElementById('mbar-search')?.addEventListener('click', () => searchCtrl.open());
 

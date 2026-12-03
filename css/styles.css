@@ -91,6 +91,11 @@
     --swatch-parchment: #FAF7F2;
     --swatch-sepia: #EBDCC2;
     --swatch-night: #181B24;
+    --print-bg: oklch(1 0 0);
+    --print-ink: oklch(0.145 0.006 250);
+    --print-muted: oklch(0.420 0.010 250);
+    --print-rule: oklch(0.280 0.008 250);
+    --print-hairline: oklch(0.780 0.010 250);
 
     --fill-translation: oklch(0.365 0.095 252);
     --fill-custom: oklch(0.450 0.150 306);

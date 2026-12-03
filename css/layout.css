@@ -1328,3 +1328,199 @@
   flex-direction: column;
   gap: 4px;
 }
+
+/* ── Custom Exam PDF Builder & Print Sheet (#exam/custom) ── */
+.exam-pdf-builder {
+  gap: var(--space-4);
+}
+.exam-pdf-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.exam-pdf-lesson-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.exam-pdf-lesson-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+  gap: var(--space-2);
+}
+.exam-pdf-lesson-chip {
+  min-height: 38px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default);
+  background-color: var(--bg-surface-elevated);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.exam-pdf-lesson-chip:hover {
+  border-color: var(--accent-primary);
+}
+.exam-pdf-lesson-chip.active {
+  background-color: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--accent-contrast);
+}
+.exam-pdf-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+.exam-pdf-preview-frame {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background-color: var(--print-bg);
+  color: var(--print-ink);
+  padding: var(--space-4);
+  overflow-x: auto;
+}
+
+.exam-print-sheet {
+  display: none;
+}
+
+.print-exam-paper {
+  color-scheme: light;
+  background-color: var(--print-bg);
+  color: var(--print-ink);
+  font-family: var(--font-latin);
+  width: 100%;
+}
+.print-exam-header {
+  border-bottom: 2px solid var(--print-rule);
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+}
+.print-exam-brand {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--print-ink);
+  letter-spacing: -0.01em;
+}
+.print-exam-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--print-muted);
+  margin-top: 4px;
+}
+.print-student-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.84rem;
+  color: var(--print-ink);
+  margin-top: 10px;
+}
+.print-exam-section {
+  margin-top: 14px;
+}
+.print-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--print-hairline);
+  padding-bottom: 4px;
+  margin-bottom: 10px;
+}
+.print-section-head h2 {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--print-ink);
+}
+.print-section-head span {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--print-muted);
+  white-space: nowrap;
+}
+.print-q-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.print-q-item {
+  break-inside: avoid;
+  page-break-inside: avoid;
+  padding-bottom: 4px;
+}
+.print-q-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.print-q-num {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--print-ink);
+  flex-shrink: 0;
+}
+.print-q-prompt {
+  flex: 1;
+  min-width: 0;
+  color: var(--print-ink);
+}
+.print-q-prompt.is-arabic {
+  font-family: var(--font-arabic);
+  font-size: 1.32rem;
+  line-height: 1.95;
+  text-align: right;
+}
+.print-q-prompt.is-hinglish {
+  font-family: var(--font-latin);
+  font-size: 0.94rem;
+  line-height: 1.5;
+  font-weight: 600;
+}
+.print-q-marks {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--print-muted);
+  flex-shrink: 0;
+}
+.print-answer-lines {
+  margin-top: 4px;
+  padding-left: 28px;
+}
+.print-answer-line {
+  height: 26px;
+  border-bottom: 1.5px solid var(--print-rule);
+}
+
+@page {
+  size: A4 portrait;
+  margin: 13mm 14mm;
+}
+
+@media print {
+  body.is-printing-exam {
+    background-color: var(--print-bg);
+    color: var(--print-ink);
+  }
+  html body.is-printing-exam > *:not(#exam-print-sheet) {
+    display: none;
+  }
+  html body.is-printing-exam > #exam-print-sheet {
+    display: block;
+    width: 100%;
+  }
+}
